@@ -4,40 +4,65 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A geo fence: a circular area around a home (or any location).
+/// A geo fence.
+///
+/// Three shapes are supported:
+/// - `radius`: circular area around [lat]/[lng] with [radiusM]
+/// - `rect`:    axis-aligned rectangle defined by two corner points
+/// - `polygon`: arbitrary polygon defined by [points]
 ///
 /// Persisted as JSON inside the [kFenceDataKey] SharedPreferences entry:
-/// [{"name","lat","lng","radiusM","enabled"}, ...]
+/// [{"name","shape","lat","lng","radiusM","points":[[lat,lng],...],"enabled"}, ...]
 class GeoFence {
   String name;
+  String shape; // 'radius' | 'rect' | 'polygon'
   double lat;
   double lng;
   double radiusM;
+  List<List<double>> points;
   bool enabled;
 
   GeoFence({
     required this.name,
+    this.shape = 'radius',
     required this.lat,
     required this.lng,
     this.radiusM = 200,
+    List<List<double>>? points,
     this.enabled = true,
-  });
+  }) : points = points ?? [];
 
   factory GeoFence.fromJson(Map<String, dynamic> data) {
+    final List<List<double>> pts = [];
+    final rawPts = data['points'];
+    if (rawPts is List) {
+      for (final item in rawPts) {
+        if (item is List &&
+            item.length >= 2 &&
+            item[0] is num &&
+            item[1] is num) {
+          pts.add([item[0] as num, item[1] as num]);
+        }
+      }
+    }
     return GeoFence(
       name: (data['name'] as String?) ?? '',
+      shape: (data['shape'] as String?) ?? 'radius',
       lat: (data['lat'] as num?)?.toDouble() ?? 0,
       lng: (data['lng'] as num?)?.toDouble() ?? 0,
       radiusM: (data['radiusM'] as num?)?.toDouble() ?? 200,
+      points: pts,
       enabled: (data['enabled'] as bool?) ?? true,
     );
   }
 
   Map<String, dynamic> toJson() => {
         'name': name,
+        'shape': shape,
         'lat': lat,
         'lng': lng,
         'radiusM': radiusM,
+        'points': points,
         'enabled': enabled,
       };
 
@@ -240,16 +265,52 @@ class GeoFenceRuntime with ChangeNotifier {
         continue;
       }
 
-      final double distance =
-          haversineMeters(currentLat, currentLng, fence.lat, fence.lng);
+      final bool inside;
+      if (fence.shape == 'rect' && fence.points.length >= 2) {
+        final List<List<double>> p = fence.points;
+        final double minLat = math.min(p[0][0], p[1][0]);
+        final double maxLat = math.max(p[0][0], p[1][0]);
+        final double minLng = math.min(p[0][1], p[1][1]);
+        final double maxLng = math.max(p[0][1], p[1][1]);
+        inside = currentLat >= minLat &&
+            currentLat <= maxLat &&
+            currentLng >= minLng &&
+            currentLng <= maxLng;
+      } else if (fence.shape == 'polygon' && fence.points.length >= 3) {
+        inside = _pointInPolygon(
+            currentLat!, currentLng!, fence.points);
+      } else {
+        final double distance =
+            haversineMeters(currentLat, currentLng, fence.lat, fence.lng);
+        inside = distance <= fence.radiusM;
+      }
 
-      if (distance <= fence.radiusM) {
+      if (inside) {
         if (_cacheEnable) {
           _lastHitName.add(fence.name);
         }
         onHit?.call(fence.name);
       }
     }
+  }
+
+  /// Ray-casting point-in-polygon test. `poly` is [[lat,lng], ...].
+  /// Lat plays the role of y, lng the role of x.
+  static bool _pointInPolygon(
+      double lat, double lng, List<List<double>> poly) {
+    bool inside = false;
+    final int n = poly.length;
+    for (int i = 0, j = n - 1; i < n; j = i++) {
+      final double yi = poly[i][0], xi = poly[i][1];
+      final double yj = poly[j][0], xj = poly[j][1];
+      final bool intersect =
+          ((yi > lat) != (yj > lat)) &&
+          (lng < (xj - xi) * (lat - yi) / (yj - yi) + xi);
+      if (intersect) {
+        inside = !inside;
+      }
+    }
+    return inside;
   }
 
   /// Clear a single cached hit so the fence can fire again.

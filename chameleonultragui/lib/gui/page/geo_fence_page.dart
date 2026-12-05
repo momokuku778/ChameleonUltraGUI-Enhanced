@@ -1,6 +1,7 @@
 import 'package:chameleonultragui/helpers/geo_fence_runtime.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 /// GeoFence page: edit fences, configure restore behaviour.
@@ -100,14 +101,63 @@ class _GeoFencePageState extends State<GeoFencePage> {
         TextEditingController(text: _formatCoord(draft.lng));
     double radius = draft.radiusM;
     bool enabled = draft.enabled;
+    String shape = draft.shape == 'polygon' || draft.shape == 'rect'
+        ? draft.shape
+        : 'radius';
+    List<LatLng> draftPts = draft.points
+        .map((p) => LatLng(p[0], p[1]))
+        .toList();
+    final MapController mapController = MapController();
 
     final List<String> errors = [];
+
+    Future<void> locateCurrent(
+        BuildContext dialogContext, StateSetter setDialogState) async {
+      try {
+        final Position pos =
+            await Geolocator.getCurrentPosition(
+                locationSettings: const LocationSettings(
+                    accuracy: LocationAccuracy.high,
+                    timeLimit: Duration(seconds: 12)));
+        setDialogState(() {
+          latController.text = _formatCoord(pos.latitude);
+          lngController.text = _formatCoord(pos.longitude);
+          if (shape != 'radius') {
+            draftPts = [LatLng(pos.latitude, pos.longitude)];
+          }
+        });
+        mapController.move(LatLng(pos.latitude, pos.longitude), 15);
+      } catch (e) {
+        if (dialogContext.mounted) {
+          ScaffoldMessenger.of(dialogContext).showSnackBar(
+              SnackBar(content: Text('定位失败：$e')));
+        }
+      }
+    }
 
     await showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setDialogState) {
+            final bool radiusMode = shape == 'radius';
+            final LatLng center = LatLng(
+              _parseCoord(latController.text) ?? draft.lat,
+              _parseCoord(lngController.text) ?? draft.lng,
+            );
+            List<LatLng> previewShape = [];
+            if (shape == 'rect' && draftPts.length >= 2) {
+              final LatLng a = draftPts[0];
+              final LatLng b = draftPts[1];
+              previewShape = [
+                a,
+                LatLng(a.latitude, b.longitude),
+                b,
+                LatLng(b.latitude, a.longitude),
+              ];
+            } else if (shape == 'polygon' && draftPts.length >= 3) {
+              previewShape = List.of(draftPts);
+            }
             return AlertDialog(
               title: Text(isNew ? '添加围栏' : '编辑围栏'),
               content: SingleChildScrollView(
@@ -124,24 +174,70 @@ class _GeoFencePageState extends State<GeoFencePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('圆形半径'),
+                          selected: radiusMode,
+                          onSelected: (v) {
+                            if (v) {
+                              setDialogState(() {
+                                shape = 'radius';
+                              });
+                            }
+                          },
+                        ),
+                        ChoiceChip(
+                          label: const Text('矩形'),
+                          selected: shape == 'rect',
+                          onSelected: (v) {
+                            if (v) {
+                              setDialogState(() {
+                                shape = 'rect';
+                                draftPts = [];
+                              });
+                            }
+                          },
+                        ),
+                        ChoiceChip(
+                          label: const Text('多边形'),
+                          selected: shape == 'polygon',
+                          onSelected: (v) {
+                            if (v) {
+                              setDialogState(() {
+                                shape = 'polygon';
+                                draftPts = [];
+                              });
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
                     SizedBox(
                       height: 240,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(16),
                         child: FlutterMap(
+                          mapController: mapController,
                           options: MapOptions(
-                            initialCenter: LatLng(
-                                _parseCoord(latController.text) ??
-                                    draft.lat,
-                                _parseCoord(lngController.text) ??
-                                    draft.lng),
+                            initialCenter: center,
                             initialZoom: 15,
                             onTap: (tapPosition, point) {
                               setDialogState(() {
-                                latController.text =
-                                    _formatCoord(point.latitude);
-                                lngController.text =
-                                    _formatCoord(point.longitude);
+                                if (!radiusMode) {
+                                  draftPts = [...draftPts, point];
+                                  latController.text =
+                                      _formatCoord(point.latitude);
+                                  lngController.text =
+                                      _formatCoord(point.longitude);
+                                } else {
+                                  latController.text =
+                                      _formatCoord(point.latitude);
+                                  lngController.text =
+                                      _formatCoord(point.longitude);
+                                }
                               });
                             },
                           ),
@@ -153,46 +249,64 @@ class _GeoFencePageState extends State<GeoFencePage> {
                               userAgentPackageName:
                                   'com.chameleonultra.gui',
                             ),
-                            CircleLayer(
-                              circles: [
-                                CircleMarker(
-                                  point: LatLng(
-                                      _parseCoord(latController.text) ??
-                                          draft.lat,
-                                      _parseCoord(lngController.text) ??
-                                          draft.lng),
-                                  radius: radius,
-                                  useRadiusInMeter: true,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.15),
-                                  borderColor:
-                                      Theme.of(context).colorScheme.primary,
-                                  borderStrokeWidth: 2,
-                                ),
-                              ],
-                            ),
+                            if (radiusMode)
+                              CircleLayer(
+                                circles: [
+                                  CircleMarker(
+                                    point: center,
+                                    radius: radius,
+                                    useRadiusInMeter: true,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.15),
+                                    borderColor:
+                                        Theme.of(context).colorScheme.primary,
+                                    borderStrokeWidth: 2,
+                                  ),
+                                ],
+                              )
+                            else if (previewShape.isNotEmpty)
+                              PolygonLayer(
+                                polygons: [
+                                  Polygon(
+                                    points: previewShape,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.15),
+                                    borderColor:
+                                        Theme.of(context).colorScheme.primary,
+                                    borderStrokeWidth: 2,
+                                  ),
+                                ],
+                              ),
                             MarkerLayer(
-                              markers: [
-                                Marker(
-                                  point: LatLng(
-                                      _parseCoord(latController.text) ??
-                                          draft.lat,
-                                      _parseCoord(lngController.text) ??
-                                          draft.lng),
-                                  width: 40,
-                                  height: 40,
-                                  child: const Icon(Icons.location_on,
-                                      color: Colors.red, size: 36),
-                                ),
-                              ],
+                              markers: draftPts
+                                  .map((p) => Marker(
+                                        point: p,
+                                        width: 20,
+                                        height: 20,
+                                        child: const Icon(Icons.location_on,
+                                            color: Colors.red, size: 20),
+                                      ))
+                                  .toList(),
                             ),
                           ],
                         ),
                       ),
                     ),
                     const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => locateCurrent(
+                            dialogContext, setDialogState),
+                        icon: const Icon(Icons.my_location, size: 18),
+                        label: const Text('定位到当前位置'),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -202,7 +316,7 @@ class _GeoFencePageState extends State<GeoFencePage> {
                                 const TextInputType.numberWithOptions(
                                     signed: true, decimal: true),
                             decoration: const InputDecoration(
-                              labelText: '纬度（微调）',
+                              labelText: '中心纬度（微调）',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -215,7 +329,7 @@ class _GeoFencePageState extends State<GeoFencePage> {
                                 const TextInputType.numberWithOptions(
                                     signed: true, decimal: true),
                             decoration: const InputDecoration(
-                              labelText: '经度（微调）',
+                              labelText: '中心经度（微调）',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -223,28 +337,43 @@ class _GeoFencePageState extends State<GeoFencePage> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      '在地图上点按选择围栏中心，拖动滑块调半径。',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: Colors.grey),
-                    ),
-                    const SizedBox(height: 16),
-                    Text('半径：${radius.round()} 米'),
-                    Slider(
-                      value: radius,
-                      min: 50,
-                      max: 2000,
-                      divisions: 39,
-                      label: '${radius.round()} 米',
-                      onChanged: (double value) {
-                        setDialogState(() {
-                          radius = value;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 4),
+                    if (radiusMode)
+                      Text(
+                        '在地图上点按选择围栏中心，拖动滑块调半径。',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: Colors.grey),
+                      )
+                    else
+                      Text(
+                        '在地图上按顺序点按添加围栏顶点（矩形 2 个，多边形至少 3 个）。',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(color: Colors.grey),
+                      ),
+                    if (!radiusMode) ...[
+                      const SizedBox(height: 8),
+                      Text('已添加 ${draftPts.length} 个顶点'),
+                    ],
+                    if (radiusMode) ...[
+                      const SizedBox(height: 16),
+                      Text('半径：${radius.round()} 米'),
+                      Slider(
+                        value: radius,
+                        min: 50,
+                        max: 2000,
+                        divisions: 39,
+                        label: '${radius.round()} 米',
+                        onChanged: (double value) {
+                          setDialogState(() {
+                            radius = value;
+                          });
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('启用此围栏'),
@@ -292,6 +421,12 @@ class _GeoFencePageState extends State<GeoFencePage> {
                     if (lng != null && (lng < -180 || lng > 180)) {
                       errors.add('经度需在 -180 到 180 之间');
                     }
+                    if (shape == 'rect' && draftPts.length < 2) {
+                      errors.add('矩形围栏需要至少 2 个顶点');
+                    }
+                    if (shape == 'polygon' && draftPts.length < 3) {
+                      errors.add('多边形围栏需要至少 3 个顶点');
+                    }
                     if (errors.isNotEmpty) {
                       setDialogState(() {});
                       return;
@@ -299,9 +434,13 @@ class _GeoFencePageState extends State<GeoFencePage> {
 
                     final GeoFence saved = GeoFence(
                       name: name,
+                      shape: shape,
                       lat: lat!,
                       lng: lng!,
                       radiusM: radius,
+                      points: draftPts
+                          .map((p) => [p.latitude, p.longitude])
+                          .toList(),
                       enabled: enabled,
                     );
 
