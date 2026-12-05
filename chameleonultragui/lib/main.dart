@@ -23,8 +23,12 @@ import 'package:chameleonultragui/gui/page/settings.dart';
 import 'package:chameleonultragui/gui/page/connect.dart';
 import 'package:chameleonultragui/gui/page/debug.dart';
 import 'package:chameleonultragui/gui/page/slot_manager.dart';
+import 'package:chameleonultragui/gui/page/device_slots.dart';
 import 'package:chameleonultragui/gui/page/flashing.dart';
 import 'package:chameleonultragui/gui/page/read_card.dart';
+import 'package:chameleonultragui/gui/page/geo_fence_page.dart';
+import 'package:chameleonultragui/helpers/auto_card_switch.dart';
+import 'package:chameleonultragui/helpers/slot_library.dart';
 import 'package:chameleonultragui/gui/page/write_card.dart';
 import 'package:chameleonultragui/gui/page/pending_connection.dart';
 
@@ -44,6 +48,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final sharedPreferencesProvider = SharedPreferencesProvider();
   await sharedPreferencesProvider.load();
+  await SlotLibrary.instance.load();
+  await AutoCardSwitch.instance.loadEnabled();
   final sync = SyncService(sharedPreferencesProvider.preferences);
   sharedPreferencesProvider.onLocalChange = sync.localChanged;
   sync.start();
@@ -268,7 +274,7 @@ class _MainPageState extends State<MainPage> {
         }
         break;
       case 1:
-        page = const SlotManagerPage();
+        page = const DeviceSlotsPage();
         break;
       case 2:
         page = const SavedCardsPage();
@@ -290,6 +296,12 @@ class _MainPageState extends State<MainPage> {
         break;
       case 8:
         page = const DebugPage();
+        break;
+      case 9:
+        page = const GeoFencePage();
+        break;
+      case 10:
+        page = const SlotManagerPage();
         break;
       default:
         throw UnimplementedError('no widget for $selectedIndex');
@@ -333,6 +345,37 @@ class _MainPageState extends State<MainPage> {
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12)),
           ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Theme.of(context).colorScheme.surfaceContainerHighest
+              .withValues(alpha: 0.4),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant
+                    .withValues(alpha: 0.5)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(
+                color: Theme.of(context).colorScheme.primary, width: 1.5),
+          ),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        ),
+        snackBarTheme: SnackBarThemeData(
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
+        chipTheme: ChipThemeData(
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8)),
         ),
       ).useCustomSystemFont(Brightness.light),
       darkTheme: ThemeData(
@@ -521,25 +564,46 @@ class _MainPageState extends State<MainPage> {
                   .withValues(alpha: 0.6))),
       items: [
         PopupMenuItem<int>(
-          value: 6,
+          value: 1,
+          child: Row(children: [
+            const Icon(Icons.dns_outlined, size: 20),
+            const SizedBox(width: 12),
+            const Text('设备卡槽'),
+          ])),
+        PopupMenuItem<int>(
+          value: 10,
+          child: Row(children: [
+            const Icon(Icons.view_module, size: 20),
+            const SizedBox(width: 12),
+            const Text('卡槽库（100）'),
+          ])),
+        PopupMenuItem<int>(
+          value: 5,
           child: Row(children: [
             const Icon(Icons.handyman, size: 20),
             const SizedBox(width: 12),
             Text(AppLocalizations.of(context)!.tools),
           ])),
         PopupMenuItem<int>(
-          value: 7,
+          value: 6,
           child: Row(children: [
             const Icon(Icons.extension, size: 20),
             const SizedBox(width: 12),
-            Text(AppLocalizations.of(context)!.plugins),
+            const Text('插件'),
           ])),
         PopupMenuItem<int>(
           value: 9,
           child: Row(children: [
+            const Icon(Icons.location_on_outlined, size: 20),
+            const SizedBox(width: 12),
+            const Text('电子围栏'),
+          ])),
+        PopupMenuItem<int>(
+          value: 7,
+          child: Row(children: [
             const Icon(Icons.settings, size: 20),
             const SizedBox(width: 12),
-            Text(AppLocalizations.of(context)!.settings),
+            const Text('设置'),
           ])),
         if (context.watch<ChameleonGUIState>().devMode)
           PopupMenuItem<int>(

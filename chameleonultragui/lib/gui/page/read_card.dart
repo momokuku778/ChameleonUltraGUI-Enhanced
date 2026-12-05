@@ -1,3 +1,4 @@
+import 'package:chameleonultragui/bridge/chameleon.dart';
 import 'package:chameleonultragui/gui/component/card_button.dart';
 import 'package:chameleonultragui/gui/component/mifare/classic.dart';
 import 'package:chameleonultragui/gui/component/error_message.dart';
@@ -17,6 +18,9 @@ import 'dart:async';
 
 // Localizations
 import 'package:chameleonultragui/generated/i18n/app_localizations.dart';
+import 'package:chameleonultragui/gui/widgets/auto_card_switch_panel.dart';
+import 'package:chameleonultragui/helpers/auto_card_switch.dart';
+import 'package:chameleonultragui/helpers/slot_library.dart';
 
 enum MifareClassicState {
   none,
@@ -107,6 +111,46 @@ class ReadCardPageState extends State<ReadCardPage> {
   Timer? hfScanTimer;
   Timer? lfScanTimer;
 
+  @override
+  void initState() {
+    super.initState();
+    AutoCardSwitch.instance.loadEnabled();
+  }
+
+  /// 自动切卡：检测到卡片时切换到卡槽库中 UID 匹配的槽位
+  Future<void> _tryAutoSwitch(String uid) async {
+    if (!AutoCardSwitch.instance.maybeAutoSwitch(uid)) return;
+    try {
+      AppSlot? matched;
+      for (final slot in SlotLibrary.instance.getSlots()) {
+        if (slot.cardUid == uid) {
+          matched = slot;
+          break;
+        }
+      }
+      if (matched != null) {
+        await Chameleon.activateSlot(matched.index);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('自动切卡：已切换到「${matched.name}」'),
+              duration: const Duration(seconds: 3),
+            ),
+          );
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('自动切卡：未找到匹配卡槽'),
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('auto switch failed: $e');
+    }
+  }
+
   void updateMifareClassicRecovery() {
     setState(() {
       mfcInfo.recovery = mfcInfo.recovery;
@@ -178,6 +222,7 @@ class ReadCardPageState extends State<ReadCardPage> {
 
       if (hfInfo.cardExist && hfInfo.uid.isNotEmpty) {
         stopContinuousHFScan();
+        _tryAutoSwitch(hfInfo.uid);
       }
     });
 
@@ -190,6 +235,7 @@ class ReadCardPageState extends State<ReadCardPage> {
 
     if (hfInfo.cardExist && hfInfo.uid.isNotEmpty) {
       stopContinuousHFScan();
+      _tryAutoSwitch(hfInfo.uid);
     }
   }
 
@@ -462,6 +508,7 @@ class ReadCardPageState extends State<ReadCardPage> {
       body: SingleChildScrollView(
         child: Column(
           children: [
+            const AutoCardSwitchPanel(),
             if (isBatchMode) buildBatchSection(),
             if (!isBatchMode) Center(
               child: Card(
@@ -639,6 +686,10 @@ class ReadCardPageState extends State<ReadCardPage> {
                                                 mfuInfo = info.$3;
                                                 scanInProgress = false;
                                               });
+                                              if (hfInfo.cardExist &&
+                                                  hfInfo.uid.isNotEmpty) {
+                                                _tryAutoSwitch(hfInfo.uid);
+                                              }
                                             } else if (appState
                                                     .connector!.device ==
                                                 ChameleonDevice.lite) {
