@@ -1,5 +1,7 @@
 import 'package:chameleonultragui/helpers/geo_fence_runtime.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 /// GeoFence page: edit fences, configure restore behaviour.
 ///
@@ -87,7 +89,7 @@ class _GeoFencePageState extends State<GeoFencePage> {
   Future<void> _editFence(GeoFence? fence) async {
     final bool isNew = fence == null;
     final GeoFence draft = isNew
-        ? GeoFence(name: '', lat: 0, lng: 0, radiusM: 200)
+        ? GeoFence(name: '', lat: 39.9042, lng: 116.4074, radiusM: 200)
         : fence;
 
     final TextEditingController nameController =
@@ -122,6 +124,75 @@ class _GeoFencePageState extends State<GeoFencePage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    SizedBox(
+                      height: 240,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(16),
+                        child: FlutterMap(
+                          options: MapOptions(
+                            initialCenter: LatLng(
+                                _parseCoord(latController.text) ??
+                                    draft.lat,
+                                _parseCoord(lngController.text) ??
+                                    draft.lng),
+                            initialZoom: 15,
+                            onTap: (tapPosition, point) {
+                              setDialogState(() {
+                                latController.text =
+                                    _formatCoord(point.latitude);
+                                lngController.text =
+                                    _formatCoord(point.longitude);
+                              });
+                            },
+                          ),
+                          children: [
+                            TileLayer(
+                              urlTemplate:
+                                  'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
+                              subdomains: const ['1', '2', '3', '4'],
+                              userAgentPackageName:
+                                  'com.chameleonultra.gui',
+                            ),
+                            CircleLayer(
+                              circles: [
+                                CircleMarker(
+                                  point: LatLng(
+                                      _parseCoord(latController.text) ??
+                                          draft.lat,
+                                      _parseCoord(lngController.text) ??
+                                          draft.lng),
+                                  radius: radius,
+                                  useRadiusInMeter: true,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .primary
+                                      .withValues(alpha: 0.15),
+                                  borderColor:
+                                      Theme.of(context).colorScheme.primary,
+                                  borderStrokeWidth: 2,
+                                ),
+                              ],
+                            ),
+                            MarkerLayer(
+                              markers: [
+                                Marker(
+                                  point: LatLng(
+                                      _parseCoord(latController.text) ??
+                                          draft.lat,
+                                      _parseCoord(lngController.text) ??
+                                          draft.lng),
+                                  width: 40,
+                                  height: 40,
+                                  child: const Icon(Icons.location_on,
+                                      color: Colors.red, size: 36),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Expanded(
@@ -131,7 +202,7 @@ class _GeoFencePageState extends State<GeoFencePage> {
                                 const TextInputType.numberWithOptions(
                                     signed: true, decimal: true),
                             decoration: const InputDecoration(
-                              labelText: '纬度',
+                              labelText: '纬度（微调）',
                               border: OutlineInputBorder(),
                             ),
                           ),
@@ -144,16 +215,16 @@ class _GeoFencePageState extends State<GeoFencePage> {
                                 const TextInputType.numberWithOptions(
                                     signed: true, decimal: true),
                             decoration: const InputDecoration(
-                              labelText: '经度',
+                              labelText: '经度（微调）',
                               border: OutlineInputBorder(),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 4),
                     Text(
-                      '坐标可在系统地图 App 中查看后手工填写。',
+                      '在地图上点按选择围栏中心，拖动滑块调半径。',
                       style: Theme.of(context)
                           .textTheme
                           .bodySmall
