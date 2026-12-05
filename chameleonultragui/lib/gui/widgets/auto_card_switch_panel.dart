@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:chameleonultragui/helpers/auto_card_switch.dart';
 import 'package:flutter/material.dart';
 

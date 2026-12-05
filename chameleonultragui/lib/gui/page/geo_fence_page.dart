@@ -228,8 +228,8 @@ class _GeoFencePageState extends State<GeoFencePage> {
 
                     final GeoFence saved = GeoFence(
                       name: name,
-                      lat: lat,
-                      lng: lng,
+                      lat: lat!,
+                      lng: lng!,
                       radiusM: radius,
                       enabled: enabled,
                     );

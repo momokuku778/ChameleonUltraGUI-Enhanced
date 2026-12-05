@@ -188,7 +188,7 @@ class _SlotManagerPageState extends State<SlotManagerPage> {
                           }
                           _reload();
                         },
-                        onExport: _openExport,
+                        onExport: () => _openExport(slot),
                       );
                     },
                   ),
@@ -294,7 +294,7 @@ class _SlotManagerPageState extends State<SlotManagerPage> {
           ),
           TextButton.icon(
             onPressed: () => _setAllEnabled(false),
-            icon: const Icon(Icons.power_off_new, size: 18),
+            icon: const Icon(Icons.power_off, size: 18),
             label: const Text('全停'),
           ),
         ],
@@ -403,7 +403,7 @@ class _SlotCard extends StatelessWidget {
                   if (slot.fenceName != null && slot.fenceName!.isNotEmpty)
                     Row(
                       children: [
-                        Icon(Icons.salon, size: 12, color: Colors.amber[700]),
+                        Icon(Icons.location_on, size: 12, color: Colors.amber[700]),
                         const SizedBox(width: 2),
                         Flexible(
                           child: Text(

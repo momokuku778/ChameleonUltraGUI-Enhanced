@@ -1,4 +1,3 @@
-import 'package:chameleonultragui/bridge/chameleon.dart';
 import 'package:chameleonultragui/gui/component/card_button.dart';
 import 'package:chameleonultragui/gui/component/mifare/classic.dart';
 import 'package:chameleonultragui/gui/component/error_message.dart';
@@ -129,7 +128,8 @@ class ReadCardPageState extends State<ReadCardPage> {
         }
       }
       if (matched != null) {
-        await Chameleon.activateSlot(matched.index);
+        final appState = Provider.of<ChameleonGUIState>(context, listen: false);
+        await appState.communicator?.activateSlot(matched.index);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
