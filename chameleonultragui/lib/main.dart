@@ -303,6 +303,10 @@ class _MainPageState extends State<MainPage> {
       case 10:
         page = const SlotManagerPage();
         break;
+      case 11:
+        page = MorePage(
+            onOpen: (i) => setState(() => selectedIndex = i));
+        break;
       default:
         throw UnimplementedError('no widget for $selectedIndex');
     }
@@ -508,14 +512,7 @@ class _MainPageState extends State<MainPage> {
                         : _bottomNavIndexOf(selectedIndex),
                         onDestinationSelected: (i) {
                           setState(() {
-                            if (i == 4) {
-                              _showMoreMenu();
-                              return;
-                            }
-                            final page = _bottomMainPages[i];
-                            setState(() {
-                              selectedIndex = page;
-                            });
+                            selectedIndex = i == 4 ? 11 : _bottomMainPages[i];
                           });
                         },
                         destinations: [
@@ -552,76 +549,82 @@ class _MainPageState extends State<MainPage> {
   static const List<int> _bottomMainPages = [0, 2, 3, 4, 5];
 
   int _bottomNavIndexOf(int pageIndex) =>
-      _bottomMainPages.indexOf(pageIndex);
+      pageIndex == 11 ? 4 : _bottomMainPages.indexOf(pageIndex);
+}
 
-  void _showMoreMenu() {
-    showMenu<int>(
-      context: context,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant
-                  .withValues(alpha: 0.6))),
-      items: [
-        PopupMenuItem<int>(
-          value: 1,
-          child: Row(children: [
-            const Icon(Icons.dns_outlined, size: 20),
-            const SizedBox(width: 12),
-            const Text('设备卡槽'),
-          ])),
-        PopupMenuItem<int>(
-          value: 10,
-          child: Row(children: [
-            const Icon(Icons.view_module, size: 20),
-            const SizedBox(width: 12),
-            const Text('卡槽库（100）'),
-          ])),
-        PopupMenuItem<int>(
-          value: 5,
-          child: Row(children: [
-            const Icon(Icons.handyman, size: 20),
-            const SizedBox(width: 12),
-            Text(AppLocalizations.of(context)!.tools),
-          ])),
-        PopupMenuItem<int>(
-          value: 6,
-          child: Row(children: [
-            const Icon(Icons.extension, size: 20),
-            const SizedBox(width: 12),
-            const Text('插件'),
-          ])),
-        PopupMenuItem<int>(
-          value: 9,
-          child: Row(children: [
-            const Icon(Icons.location_on_outlined, size: 20),
-            const SizedBox(width: 12),
-            const Text('电子围栏'),
-          ])),
-        PopupMenuItem<int>(
-          value: 7,
-          child: Row(children: [
-            const Icon(Icons.settings, size: 20),
-            const SizedBox(width: 12),
-            const Text('设置'),
-          ])),
-        if (context.watch<ChameleonGUIState>().devMode)
-          PopupMenuItem<int>(
-            value: 8,
-            child: Row(children: [
-              const Icon(Icons.bug_report, size: 20),
-              const SizedBox(width: 12),
-              Text('调试'),
-            ])),
-      ],
-    ).then((value) {
-      if (value != null) {
-        setState(() {
-          selectedIndex = value;
-        });
-      }
-    });
+class MorePage extends StatelessWidget {
+  final void Function(int pageIndex) onOpen;
+
+  const MorePage({super.key, required this.onOpen});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final devMode = context.watch<ChameleonGUIState>().devMode;
+    final entries = <_MoreEntry>[
+      _MoreEntry(
+          icon: Icons.dns_outlined, label: '设备卡槽', pageIndex: 1),
+      _MoreEntry(
+          icon: Icons.view_module, label: '卡槽库（100）', pageIndex: 10),
+      _MoreEntry(
+          icon: Icons.location_on_outlined, label: '电子围栏', pageIndex: 9),
+      _MoreEntry(icon: Icons.extension, label: '插件', pageIndex: 6),
+      _MoreEntry(
+          icon: Icons.handyman,
+          label: AppLocalizations.of(context)!.tools,
+          pageIndex: 5),
+      _MoreEntry(icon: Icons.settings, label: '设置', pageIndex: 7),
+      if (devMode)
+        _MoreEntry(icon: Icons.bug_report_outlined, label: '调试', pageIndex: 8),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('更多')),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: GridView.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: 1.35,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 14,
+          ),
+          itemCount: entries.length,
+          itemBuilder: (context, i) {
+            final e = entries[i];
+            return Material(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => onOpen(e.pageIndex),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(e.icon,
+                        size: 30, color: theme.colorScheme.primary),
+                    const SizedBox(height: 10),
+                    Text(e.label,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
+}
+
+class _MoreEntry {
+  final IconData icon;
+  final String label;
+  final int pageIndex;
+
+  const _MoreEntry(
+      {required this.icon, required this.label, required this.pageIndex});
 }
 
 class _NavWithProgress extends StatelessWidget {
