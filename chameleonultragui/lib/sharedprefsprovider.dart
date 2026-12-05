@@ -568,7 +568,7 @@ class SharedPreferencesProvider extends ChangeNotifier {
   }
 
   String getLocaleString() {
-    return _sharedPreferences.getString("locale") ?? "en";
+    return _sharedPreferences.getString("locale") ?? "zh";
   }
 
   Locale getLocale() {
