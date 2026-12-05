@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chameleonultragui/bridge/chameleon.dart';
+import 'package:chameleonultragui/connector/serial_abstract.dart';
 import 'package:chameleonultragui/generated/i18n/app_localizations.dart';
 import 'package:chameleonultragui/gui/component/card_button.dart';
 import 'package:chameleonultragui/gui/menu/dialogs/dictionary/edit.dart';
@@ -141,7 +142,7 @@ class _DictionaryAttackMenuState extends State<DictionaryAttackMenu> {
     return text;
   }
 
-  void _update(Future<void> Function() action) async {
+  Future<void> _update(Future<void> Function() action) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -403,7 +404,7 @@ class _DictionaryAttackMenuState extends State<DictionaryAttackMenu> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<Dictionary>(
-                          initialValue: selectedDictionary?.id,
+                          initialValue: selectedDictionary,
                           decoration: const InputDecoration(
                             labelText: '字典',
                             border: OutlineInputBorder(),

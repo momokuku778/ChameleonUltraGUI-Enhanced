@@ -162,7 +162,7 @@ class _CardDiffMenuState extends State<CardDiffMenu> {
       return Expanded(
         child: Card(
           child: InkWell(
-            onTap: _pickCard(isLeft),
+            onTap: () => _pickCard(isLeft),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(

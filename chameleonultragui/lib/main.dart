@@ -499,6 +499,7 @@ class _MainPageState extends State<MainPage> {
                         ],
                       ).andBottomProgress()
                     : const SizedBox.shrink()),
+              ),
         );
       }),
     );
