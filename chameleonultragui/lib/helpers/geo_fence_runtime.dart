@@ -41,7 +41,7 @@ class GeoFence {
             item.length >= 2 &&
             item[0] is num &&
             item[1] is num) {
-          pts.add([item[0] as num, item[1] as num]);
+          pts.add([(item[0] as num).toDouble(), (item[1] as num).toDouble()]);
         }
       }
     }
