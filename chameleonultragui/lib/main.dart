@@ -505,8 +505,9 @@ class _MainPageState extends State<MainPage> {
               ),
               bottomNavigationBar: isWide
                 ? const BottomProgressBar()
-                : (deviceReady
-                    ? NavigationBar(
+                : (appState.connector?.isDFU ?? false)
+                    ? const SizedBox.shrink()
+                    : NavigationBar(
                         selectedIndex: _bottomNavIndexOf(selectedIndex) == -1
                         ? 4
                         : _bottomNavIndexOf(selectedIndex),
@@ -537,8 +538,7 @@ class _MainPageState extends State<MainPage> {
                               selectedIcon: const Icon(Icons.apps),
                               label: '更多'),
                         ],
-                      ).andBottomProgress()
-                    : const SizedBox.shrink()),
+                      ).andBottomProgress(),
               ),
         );
       }),

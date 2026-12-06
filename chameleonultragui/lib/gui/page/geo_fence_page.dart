@@ -114,11 +114,40 @@ class _GeoFencePageState extends State<GeoFencePage> {
     Future<void> locateCurrent(
         BuildContext dialogContext, StateSetter setDialogState) async {
       try {
-        final Position pos =
-            await Geolocator.getCurrentPosition(
-                locationSettings: const LocationSettings(
-                    accuracy: LocationAccuracy.high,
-                    timeLimit: Duration(seconds: 12)));
+        if (!await Geolocator.isLocationServiceEnabled()) {
+          if (dialogContext.mounted) {
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                const SnackBar(content: Text('请先开启系统的定位服务')));
+          }
+          return;
+        }
+        LocationPermission permission =
+            await Geolocator.checkPermission();
+        if (permission == LocationPermission.denied) {
+          permission = await Geolocator.requestPermission();
+        }
+        if (permission == LocationPermission.denied) {
+          if (dialogContext.mounted) {
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                const SnackBar(
+                    content:
+                        Text('定位权限被拒绝，请在系统设置中允许本应用定位')));
+          }
+          return;
+        }
+        if (permission == LocationPermission.deniedForever) {
+          if (dialogContext.mounted) {
+            ScaffoldMessenger.of(dialogContext).showSnackBar(
+                const SnackBar(
+                    content: Text(
+                        '定位权限被永久拒绝，请到系统设置中允许本应用定位后重试')));
+          }
+          return;
+        }
+        final Position pos = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(
+                accuracy: LocationAccuracy.high,
+                timeLimit: Duration(seconds: 12)));
         setDialogState(() {
           latController.text = _formatCoord(pos.latitude);
           lngController.text = _formatCoord(pos.longitude);
